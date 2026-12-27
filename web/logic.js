@@ -9,7 +9,7 @@
     { name: 'الأسطورة X', price: 2200, top: 360 }
   ];
   const COLORS = ['#e01e37', '#ff7a18', '#ffc300', '#18b26b', '#12b5e5', '#2450d8', '#8b35d6', '#e8ecf2'];
-  const WORLDS = ['desert', 'neon', 'space'], QUALITIES = ['low', 'mid', 'high'];
+  const WORLDS = ['desert', 'neon', 'space', 'sunset'], QUALITIES = ['low', 'mid', 'high'];
 
   function rng(seed) {
     let a = seed >>> 0;

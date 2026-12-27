@@ -13,7 +13,7 @@ const server = http.createServer((q, r) => {
 server.listen(0, async () => {
   const log = [];
   const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  for (const [world, quality] of [['desert', 'mid'], ['neon', 'mid'], ['space', 'high'], ['neon', 'low']]) {
+  for (const [world, quality] of [['desert', 'mid'], ['neon', 'mid'], ['space', 'high'], ['neon', 'low'], ['sunset', 'mid']]) {
     const tag = world + '-' + quality;
     const p = await b.newPage({ viewport: { width: 844, height: 390 } });
     p.on('pageerror', e => log.push(tag + ' ERROR ' + e.message));
@@ -28,6 +28,8 @@ server.listen(0, async () => {
       await p.click('#play', { timeout: 90000 });
       await p.waitForTimeout(2500);
       await p.screenshot({ path: `${out}/${tag}-race.png`, timeout: 90000 });
+      await p.keyboard.down('Space'); await p.waitForTimeout(1500);
+      await p.screenshot({ path: `${out}/${tag}-nitro.png`, timeout: 90000 });
     } catch (e) { log.push(tag + ' FAILED ' + e.message.slice(0, 300)); }
     await p.close();
   }

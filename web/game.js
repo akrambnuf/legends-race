@@ -134,9 +134,10 @@ function volumeMat(color, strength) {
 
 // ---------- worlds: instanced, seeded, recycled ----------
 const THEMES = {
-  desert: { seed: 11, sky: 0xe8a35c, fog: [50, 330], ground: 0xb9773a, hemi: [0xffe2b8, 0x8a4a20, 1.3], sun: [0xffc98a, 3.2], exposure: 1.0, tint: [1.08, 1.0, 0.9], line: 0xffe9b0, lamp: 0xffb45a, night: false, wet: 0.92, bloom: 0.45 },
+  desert: { seed: 11, sky: 0xf2b36a, top: '#3f7fc4', sunColor: [6, 4.2, 2], sunAt: [-90, 62, -420], fog: [50, 330], ground: 0xb9773a, hemi: [0xffe2b8, 0x8a4a20, 1.3], sun: [0xffc98a, 3.2], exposure: 1.0, tint: [1.08, 1.0, 0.9], line: 0xffe9b0, lamp: 0xffb45a, night: false, wet: 0.92, bloom: 0.45 },
   neon: { seed: 23, sky: 0x060819, fog: [40, 260], ground: 0x0a0c16, hemi: [0x5566cc, 0x08040f, 0.7], sun: [0x8899ff, 0.7], exposure: 0.95, tint: [0.95, 1.0, 1.12], line: 0x55eaff, lamp: 0x38d6ff, night: true, wet: 0.8, bloom: 0.3 },
-  space: { seed: 37, sky: 0x14062e, fog: [50, 300], ground: 0x1a0b35, hemi: [0xb87cff, 0x14042a, 0.9], sun: [0xff8ad8, 1.1], exposure: 0.9, tint: [1.08, 0.94, 1.14], line: 0xff55d0, lamp: 0xc05cff, night: true, wet: 0.82, bloom: 0.28 }
+  space: { seed: 37, sky: 0x14062e, fog: [50, 300], ground: 0x1a0b35, hemi: [0xb87cff, 0x14042a, 0.9], sun: [0xff8ad8, 1.1], exposure: 0.9, tint: [1.08, 0.94, 1.14], line: 0xff55d0, lamp: 0xc05cff, night: true, wet: 0.82, bloom: 0.28 },
+  sunset: { seed: 53, sky: 0xf0785a, top: '#2b2259', sunColor: [7, 2.6, 0.9], sunAt: [45, 34, -420], fog: [60, 360], ground: 0x1c2430, hemi: [0xffb0a0, 0x14303a, 1.0], sun: [0xff8a5a, 2.2], exposure: 0.95, tint: [1.08, 0.98, 1.02], line: 0xfff0d8, lamp: 0xffa050, night: false, wet: 0.82, bloom: 0.35 }
 };
 const PERIOD = 300;
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -154,6 +155,28 @@ const starGeo = new THREE.BufferGeometry();
 const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.4, fog: false }));
 scene.add(stars);
 let world = null, theme = null, volumes = [], owned = [];
+
+const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(22, 48), new THREE.MeshBasicMaterial({ fog: false }));
+scene.add(sunDisc);
+const hills = new THREE.Group();
+{
+  const geo = new THREE.ConeGeometry(1, 1, 5), mat = new THREE.MeshBasicMaterial({ color: 0xb8663c, fog: false }), r = L.rng(91);
+  for (let i = 0; i < 18; i++) {
+    const m = new THREE.Mesh(geo, mat), s = i % 2 ? 1 : -1, h = 20 + r() * 36;
+    m.scale.set(45 + r() * 60, h, 30);
+    m.position.set(s * (45 + r() * 330), h / 2 - 3, -470 - r() * 30);
+    hills.add(m);
+  }
+}
+scene.add(hills);
+let skyTex = null;
+function gradientSky(top, horizon) {
+  return canvasTex(256, ctx => {
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, top); g.addColorStop(0.44, '#' + horizon.toString(16).padStart(6, '0'));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  }, true);
+}
 
 const dummy = new THREE.Object3D();
 function instanced(group, geo, mat, list) {
@@ -192,7 +215,7 @@ function buildWorld() {
   }
   instanced(chunk, poleGeo, std({ color: 0x444a58, metalness: 0.8, roughness: 0.4 }), poles);
   instanced(chunk, bulbGeo, std({ color: 0x000000, emissive: th.lamp, emissiveIntensity: th.night ? 6 : 1.5 }), bulbs);
-  const lampVol = instanced(chunk, coneGeo, own(volumeMat(th.lamp, th.night ? 0.34 : 0.05)), cones);
+  const lampVol = instanced(chunk, coneGeo, own(volumeMat(th.lamp, th.night ? 0.55 : 0.08)), cones);
   lampVol.name = 'volume';
 
   if (save.world === 'desert') {
@@ -204,10 +227,10 @@ function buildWorld() {
     }
     instanced(chunk, rock, std({ color: 0x9a5a2e, roughness: 0.95, flatShading: true }), rocks);
   } else {
-    const palettes = save.world === 'neon' ? [['#38d6ff', '#9ff3ff'], ['#b05cff', '#ff6ad5'], ['#ffd27a', '#38d6ff']] : [['#ff55d0', '#ffffff'], ['#b05cff', '#7a8cff'], ['#ff8ae0', '#c58cff']];
+    const palettes = save.world === 'sunset' ? [['#ff9a4a', '#ffd9a0'], ['#ff6a3a', '#ffc070'], ['#7fe0d8', '#ffb060']] : save.world === 'neon' ? [['#38d6ff', '#9ff3ff'], ['#b05cff', '#ff6ad5'], ['#ffd27a', '#38d6ff']] : [['#ff55d0', '#ffffff'], ['#b05cff', '#7a8cff'], ['#ff8ae0', '#c58cff']];
     palettes.forEach((colors, k) => {
       const t = own(windowTex(th.seed + k, colors));
-      const mat = std({ color: 0x10121f, roughness: 0.4, metalness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.7 });
+      const mat = std({ color: save.world === 'sunset' ? 0x1d4a52 : 0x10121f, roughness: 0.4, metalness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.7 });
       const list = [], n = low ? 16 : 34;
       for (let i = 0; i < n; i++) {
         const s = rand() < 0.5 ? -1 : 1, w = 5 + rand() * 7, h = 10 + rand() * rand() * 48;
@@ -216,7 +239,7 @@ function buildWorld() {
       instanced(chunk, unitBox, mat, list);
     });
   }
-  if (save.world !== 'desert') {
+  if (save.world === 'neon' || save.world === 'space') {
     const strips = [];
     for (let i = 0; i < 40; i++) strips.push({ p: [(i % 2 ? -1 : 1) * 11, 0.6 + rand() * 4, -rand() * PERIOD], s: [0.15, 0.15, 4 + rand() * 8] });
     instanced(chunk, unitBox, std({ color: 0, emissive: th.lamp, emissiveIntensity: 2.4 }), strips);
@@ -237,7 +260,12 @@ function buildWorld() {
   volumes = [];
   world.traverse(o => o.name === 'volume' && volumes.push(o));
 
-  scene.background = new THREE.Color(th.sky);
+  if (skyTex) skyTex.dispose();
+  skyTex = th.top ? gradientSky(th.top, th.sky) : null;
+  scene.background = skyTex || new THREE.Color(th.sky);
+  sunDisc.visible = !!th.sunColor;
+  if (th.sunColor) { sunDisc.material.color.setRGB(...th.sunColor); sunDisc.position.set(...th.sunAt); }
+  hills.visible = save.world === 'desert';
   scene.fog = new THREE.Fog(th.sky, th.fog[0], th.fog[1]);
   groundMat.color.set(th.ground);
   hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
@@ -260,6 +288,10 @@ const MAT = {
 };
 const paint = hex => new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.65, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06 });
 const tireGeo = new THREE.CylinderGeometry(0.47, 0.47, 0.38, 24).rotateZ(Math.PI / 2);
+const pipeGeo = new THREE.TorusGeometry(0.085, 0.03, 8, 18);
+const lampRing = new THREE.TorusGeometry(0.11, 0.035, 8, 22);
+// Half-ring wheel arch in the car's side plane.
+const fenderGeo = new THREE.TorusGeometry(0.56, 0.13, 10, 20, Math.PI).rotateY(Math.PI / 2);
 const rimGeo = new THREE.TorusGeometry(0.29, 0.045, 8, 24).rotateY(Math.PI / 2);
 const spokeGeo = new THREE.BoxGeometry(0.05, 0.56, 0.07);
 const flameOGeo = new THREE.ConeGeometry(0.19, 1.7, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.85);
@@ -299,11 +331,19 @@ function makeCar(type, color) {
   add(car, profile([[-1.35, 0.95], [1.0, 0.92], [0.45, d.roof, -0.1, d.roof], [-0.6, d.roof + 0.02], [-1.0, d.roof - 0.1, -1.35, 0.95]], d.w * 0.74, 0.1), MAT.glass);
   add(car, new RoundedBoxGeometry(d.w * 0.6, 0.08, 0.75, 3, 0.04), body, 0, d.roof + 0.09, 0.4);
   add(car, new RoundedBoxGeometry(d.w + 0.08, 0.16, n * 1.6, 3, 0.07), MAT.dark, 0, 0.42, 0);
-  add(car, new RoundedBoxGeometry(d.w + 0.1, 0.09, 0.45, 3, 0.04), body, 0, d.wing, n - 0.12);
+  add(car, new RoundedBoxGeometry(d.w + 0.14, 0.07, 0.5, 3, 0.03), MAT.dark, 0, d.wing, n - 0.12).rotation.x = -0.08;
+  add(car, new RoundedBoxGeometry(d.w * 0.86, 0.3, 0.08, 3, 0.04), MAT.dark, 0, 0.78, n + 0.1);
+  add(car, new RoundedBoxGeometry(d.w * 0.7, 0.2, 0.3, 2, 0.05), MAT.dark, 0, 0.36, n - 0.05);
+  for (const x of [-0.45, -0.21, 0.21, 0.45]) {
+    add(car, pipeGeo, MAT.rim, x, 0.45, n + 0.08);
+  }
+  for (const x of [-0.3, 0, 0.3]) add(car, new THREE.BoxGeometry(0.04, 0.16, 0.34), MAT.tire, x, 0.3, n + 0.02);
   for (const s of [-1, 1]) {
     add(car, new THREE.BoxGeometry(0.09, d.wing - 0.9, 0.16), MAT.dark, s * h * 0.65, (d.wing + 0.9) / 2, n - 0.12);
     add(car, new RoundedBoxGeometry(0.5, 0.12, 0.12, 2, 0.05), MAT.head, s * h * 0.62, d.nose + 0.05, -n - 0.1);
-    add(car, new RoundedBoxGeometry(0.62, 0.13, 0.1, 2, 0.04), MAT.tail, s * h * 0.6, 0.82, n + 0.12);
+    for (const off of [0.42, 0.72]) add(car, lampRing, MAT.tail, s * h * off, 0.8, n + 0.16);
+    for (const z of [-n * 0.64, n * 0.64]) add(car, fenderGeo, body, s * (h - 0.06), 0.62, z);
+    add(car, new RoundedBoxGeometry(0.22, 0.14, 0.3, 2, 0.05), body, s * (h + 0.14), 1.04, -0.75);
     for (const z of [-n * 0.64, n * 0.64]) {
       add(car, tireGeo, MAT.tire, s * h, 0.47, z);
       add(car, rimGeo, MAT.rim, s * (h + 0.2), 0.47, z);
@@ -328,7 +368,7 @@ function refreshPlayer() {
   if (player) {
     scene.remove(player);
     player.userData.body.dispose();
-    const shared = [tireGeo, rimGeo, spokeGeo, flameOGeo, flameBGeo, beamGeo];
+    const shared = [pipeGeo, lampRing, fenderGeo, tireGeo, rimGeo, spokeGeo, flameOGeo, flameBGeo, beamGeo];
     player.traverse(o => o.isMesh && !shared.includes(o.geometry) && o.geometry.dispose());
   }
   const i = state === 'garage' ? view : save.car;
@@ -360,6 +400,26 @@ const carProtos = [2, 4, 6, 7, 1].map((c, i) => {
 const coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.12, 20).rotateX(Math.PI / 2);
 const coinMat = new THREE.MeshStandardMaterial({ color: 0xffc629, metalness: 1, roughness: 0.25, emissive: 0xaa6a00, emissiveIntensity: 1.4 });
 const coins = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(coinGeo, coinMat); m.visible = false; scene.add(m); return m; });
+
+// ---------- speed lines ----------
+const streakGeo = new THREE.BufferGeometry();
+{
+  const r = L.rng(8), p = [];
+  for (let i = 0; i < 90; i++) {
+    const x = (i % 2 ? 1 : -1) * (3.5 + r() * 8), y = 0.4 + r() * 6, z = -r() * 60;
+    p.push(x, y, z, x, y, z - 3 - r() * 4);
+  }
+  streakGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+}
+const streaks = new THREE.LineSegments(streakGeo, new THREE.LineBasicMaterial({ color: 0xbfefff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+streaks.visible = false;
+scene.add(streaks);
+let toastTime = 0;
+function nearMiss() {
+  score += 150; toastTime = 0.9;
+  $('toast').classList.remove('hidden');
+  tone(700, 0.18, 'triangle', 1500, 0.12);
+}
 
 // ---------- post processing ----------
 const composer = new EffectComposer(renderer);
@@ -470,6 +530,7 @@ function clearTraffic() {
 function start() {
   clearTraffic();
   rand = L.rng(Date.now());
+  toastTime = 0; $('toast').classList.add('hidden');
   speed = 30; lane = 1; score = 0; runCoins = 0; nitro = 1; boosting = false; coinTimer = 1.5;
   show('racing');
   refreshPlayer();
@@ -536,9 +597,14 @@ function update(dt) {
       const reach = (c.mesh.userData.half + player.userData.half) * 0.92;
       if (Math.abs(r.z) < reach && Math.abs(L.LANES[c.lane] - player.position.x) < 1.95) return crash();
     }
+    if (!r.near && r.z > 0) {
+      r.near = true;
+      if (r.cars.some(c => Math.abs(L.LANES[c.lane] - player.position.x) < 4)) nearMiss();
+    }
     if (!r.passed && r.z > 7) { r.passed = true; score += 100 * r.cars.length; }
     if (r.z > 30) { r.cars.forEach(c => scene.remove(c.mesh)); rows.splice(i, 1); }
   }
+  if (toastTime > 0 && (toastTime -= dt) <= 0) $('toast').classList.add('hidden');
   coinTimer -= dt;
   if (coinTimer <= 0) { spawnCoins(); coinTimer = 2.5 + rand() * 2; }
   for (const c of coins) {
@@ -572,6 +638,10 @@ function frameCamera(dt) {
     const fov = (portrait ? 72 : 60) + (boosting ? 15 : 0);
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 5);
   }
+  if (state === 'racing' && boosting) {
+    camera.position.x += (Math.random() - 0.5) * 0.06;
+    camera.position.y += (Math.random() - 0.5) * 0.05;
+  }
   camera.lookAt(look);
   camera.updateProjectionMatrix();
 }
@@ -585,6 +655,8 @@ function loop(now) {
   if (moving) scroll += speed * dt;
   world.position.z = scroll % PERIOD;
   for (const t of Object.values(tex)) t.offset.y = (scroll / TILE) % 1;
+  streaks.visible = boosting && moving;
+  if (streaks.visible) streaks.position.z = (scroll * 1.6) % 20;
   player.userData.flames.visible = boosting && moving;
   player.userData.flames.scale.z = 0.85 + Math.random() * 0.35;
   player.userData.beams.visible = save.quality !== 'low' && (theme.night || boosting);
@@ -613,7 +685,7 @@ function ui() {
   $$('.bank').forEach(e => { e.textContent = save.coins; });
   $$('.best').forEach(e => { e.textContent = save.best; });
   $$('.mute').forEach(e => { e.textContent = save.muted ? '🔇' : '🔊'; });
-  chips($('worlds'), ['الصحراء الذهبية', 'مدينة النيون', 'البوابة الفضائية'], L.WORLDS.indexOf(save.world), i => { save.world = L.WORLDS[i]; persist(); buildWorld(); ui(); });
+  chips($('worlds'), ['الصحراء الذهبية', 'مدينة النيون', 'البوابة الفضائية', 'غروب المدينة'], L.WORLDS.indexOf(save.world), i => { save.world = L.WORLDS[i]; persist(); buildWorld(); ui(); });
   chips($('quality'), ['اقتصادي', 'متوازن', 'فائق'], L.QUALITIES.indexOf(save.quality), i => {
     const was = save.quality;
     save.quality = L.QUALITIES[i]; persist();

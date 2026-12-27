@@ -25,3 +25,4 @@ small{opacity:.8}
 /* fixed-width counters so the HUD buttons never shift while the score changes */
 #score,#runCoins,#speed{display:inline-block;font-variant-numeric:tabular-nums;text-align:center}
 #score{min-width:6ch}#runCoins{min-width:3ch}#speed{min-width:3ch}
+#toast{position:fixed;top:22%;left:0;right:0;text-align:center;font-weight:800;font-size:22px;color:#ffc23d;text-shadow:0 0 10px #ff6a00;pointer-events:none}
