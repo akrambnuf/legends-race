@@ -1,0 +1,4 @@
+release.jks
+web/vendor/
+build/
+.gradle/
