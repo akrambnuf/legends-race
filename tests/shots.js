@@ -46,6 +46,14 @@ server.listen(0, async () => {
     }
     await p.close();
   }
+  {
+    const p = await b.newPage({ viewport: { width: 700, height: 420 } });
+    await p.goto('http://localhost:' + server.address().port + '/');
+    await p.evaluate(() => localStorage.setItem('legends3d', '{"owned":[0,7],"car":7,"world":"desert","quality":"high"}'));
+    await p.reload(); await p.addStyleTag({ content: '.screen{display:none!important}' });
+    for (let i = 0; i < 4; i++) { await p.waitForTimeout(3500); await p.screenshot({ path: `${out}/hero-${i}.png`, timeout: 90000 }); }
+    await p.close();
+  }
   fs.writeFileSync(out + '/log.txt', log.slice(0, 200).join('\n') || 'no errors');
   await b.close(); server.close();
 });
