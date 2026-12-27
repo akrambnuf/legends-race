@@ -135,8 +135,8 @@ function volumeMat(color, strength) {
 // ---------- worlds: instanced, seeded, recycled ----------
 const THEMES = {
   desert: { seed: 11, sky: 0xe8a35c, fog: [50, 330], ground: 0xb9773a, hemi: [0xffe2b8, 0x8a4a20, 1.3], sun: [0xffc98a, 3.2], exposure: 1.0, tint: [1.08, 1.0, 0.9], line: 0xffe9b0, lamp: 0xffb45a, night: false, wet: 0.92, bloom: 0.45 },
-  neon: { seed: 23, sky: 0x060819, fog: [40, 260], ground: 0x0a0c16, hemi: [0x5566cc, 0x08040f, 0.7], sun: [0x8899ff, 0.7], exposure: 1.05, tint: [0.95, 1.0, 1.12], line: 0x55eaff, lamp: 0x38d6ff, night: true, wet: 0.66, bloom: 0.8 },
-  space: { seed: 37, sky: 0x14062e, fog: [50, 300], ground: 0x1a0b35, hemi: [0xb87cff, 0x14042a, 0.9], sun: [0xff8ad8, 1.1], exposure: 1.05, tint: [1.08, 0.94, 1.14], line: 0xff55d0, lamp: 0xc05cff, night: true, wet: 0.72, bloom: 0.85 }
+  neon: { seed: 23, sky: 0x060819, fog: [40, 260], ground: 0x0a0c16, hemi: [0x5566cc, 0x08040f, 0.7], sun: [0x8899ff, 0.7], exposure: 0.95, tint: [0.95, 1.0, 1.12], line: 0x55eaff, lamp: 0x38d6ff, night: true, wet: 0.8, bloom: 0.3 },
+  space: { seed: 37, sky: 0x14062e, fog: [50, 300], ground: 0x1a0b35, hemi: [0xb87cff, 0x14042a, 0.9], sun: [0xff8ad8, 1.1], exposure: 0.9, tint: [1.08, 0.94, 1.14], line: 0xff55d0, lamp: 0xc05cff, night: true, wet: 0.82, bloom: 0.28 }
 };
 const PERIOD = 300;
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -181,7 +181,7 @@ function buildWorld() {
   const lines = [], edges = [];
   for (let z = 0; z < PERIOD; z += 10) for (const x of [-3.6, 0, 3.6]) lines.push({ p: [x, 0.03, -z], s: [0.14, 0.02, 4] });
   for (const x of [-7.4, 7.4]) edges.push({ p: [x, 0.04, -PERIOD / 2 + 5], s: [0.18, 0.03, PERIOD] });
-  const lineMat = std({ color: 0x222222, emissive: th.line, emissiveIntensity: th.night ? 2.4 : 0.8 });
+  const lineMat = std({ color: 0x222222, emissive: th.line, emissiveIntensity: th.night ? 1.8 : 0.8 });
   instanced(chunk, unitBox, lineMat, lines.concat(edges));
 
   const poles = [], bulbs = [], cones = [];
@@ -192,7 +192,7 @@ function buildWorld() {
   }
   instanced(chunk, poleGeo, std({ color: 0x444a58, metalness: 0.8, roughness: 0.4 }), poles);
   instanced(chunk, bulbGeo, std({ color: 0x000000, emissive: th.lamp, emissiveIntensity: th.night ? 6 : 1.5 }), bulbs);
-  const lampVol = instanced(chunk, coneGeo, own(volumeMat(th.lamp, th.night ? 0.16 : 0.04)), cones);
+  const lampVol = instanced(chunk, coneGeo, own(volumeMat(th.lamp, th.night ? 0.34 : 0.05)), cones);
   lampVol.name = 'volume';
 
   if (save.world === 'desert') {
@@ -219,12 +219,12 @@ function buildWorld() {
   if (save.world !== 'desert') {
     const strips = [];
     for (let i = 0; i < 40; i++) strips.push({ p: [(i % 2 ? -1 : 1) * 11, 0.6 + rand() * 4, -rand() * PERIOD], s: [0.15, 0.15, 4 + rand() * 8] });
-    instanced(chunk, unitBox, std({ color: 0, emissive: th.lamp, emissiveIntensity: 4 }), strips);
+    instanced(chunk, unitBox, std({ color: 0, emissive: th.lamp, emissiveIntensity: 2.4 }), strips);
   }
   if (save.world === 'space') {
     const rings = [];
     for (let z = 0; z < PERIOD; z += 75) rings.push({ p: [0, 1, -z] });
-    instanced(chunk, ringGeo, std({ color: 0, emissive: 0xff44cc, emissiveIntensity: 3.5 }), rings);
+    instanced(chunk, ringGeo, std({ color: 0, emissive: 0xff44cc, emissiveIntensity: 2.6 }), rings);
   }
 
   world = new THREE.Group();
@@ -254,7 +254,7 @@ const MAT = {
   rim: new THREE.MeshStandardMaterial({ color: 0xd8dde6, metalness: 1, roughness: 0.18 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x15171d, metalness: 0.6, roughness: 0.45 }),
   head: new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfff2cc, emissiveIntensity: 4 }),
-  tail: new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff1422, emissiveIntensity: 3.5 }),
+  tail: new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff1422, emissiveIntensity: 1.8 }),
   flameO: new THREE.MeshBasicMaterial({ color: new THREE.Color(8, 2.4, 0.3), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
   flameB: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.4, 9), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
 };
@@ -265,7 +265,7 @@ const spokeGeo = new THREE.BoxGeometry(0.05, 0.56, 0.07);
 const flameOGeo = new THREE.ConeGeometry(0.19, 1.7, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.85);
 const flameBGeo = new THREE.ConeGeometry(0.1, 1.1, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.55);
 const beamGeo = new THREE.ConeGeometry(1.4, 14, 20, 1, true).translate(0, -7, 0).rotateX(Math.PI / 2);
-const beamMat = volumeMat(0xcfe8ff, 0.1);
+const beamMat = volumeMat(0xcfe8ff, 0.22);
 
 function add(parent, geo, mat, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geo, mat);
@@ -364,7 +364,7 @@ const coins = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(coinGe
 // ---------- post processing ----------
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.4, 1.0);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.4, 0.2, 1.15);
 composer.addPass(bloom);
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uContrast: { value: 1.08 }, uSat: { value: 1.12 } },
