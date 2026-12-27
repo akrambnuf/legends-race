@@ -9,7 +9,8 @@
     { name: 'الأسطورة X', price: 2200, top: 360 },
     { name: 'البرق الأزرق', price: 3500, top: 390 },
     { name: 'الفهد الأسود', price: 5000, top: 420 },
-    { name: 'الإمبراطور', price: 7500, top: 450 }
+    { name: 'الإمبراطور', price: 7500, top: 450 },
+    { name: 'الشهاب', price: 10000, top: 450 }
   ];
   const COLORS = ['#e01e37', '#ff7a18', '#ffc300', '#18b26b', '#12b5e5', '#2450d8', '#8b35d6', '#e8ecf2'];
   const WORLDS = ['desert', 'neon', 'space', 'sunset'], QUALITIES = ['low', 'mid', 'high'];
@@ -24,7 +25,7 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  const defaults = () => ({ coins: 0, best: 0, owned: [0], car: 0, colors: [0, 4, 3, 2, 5, 6, 2], world: 'desert', quality: 'mid', muted: false, music: true });
+  const defaults = () => ({ coins: 0, best: 0, owned: [0], car: 0, colors: [0, 4, 3, 2, 5, 6, 2, 7], world: 'desert', quality: 'mid', muted: false, music: true });
   function loadSave(text) {
     const d = defaults();
     let s;

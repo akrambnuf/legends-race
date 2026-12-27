@@ -330,7 +330,119 @@ const SHAPES = [
   { w: 2.34, nose: 0.42, roof: 1.12, wing: 1.3, len: 2.45, wing2: true },
   { w: 2.36, nose: 0.38, roof: 1.14, wing: 1.55, len: 2.65, fin: true, wing2: true }
 ];
+// ---------- hero car: lofted body (original design) ----------
+// Stations from nose (-z) to tail: [z, half width, floor, centre height, side crest height]
+const HULL = [[-2.55, 0.55, 0.36, 0.5, 0.52], [-2.35, 0.9, 0.3, 0.6, 0.66], [-1.9, 1.08, 0.28, 0.7, 0.9], [-1.5, 1.12, 0.28, 0.78, 1.02],
+  [-1.0, 1.06, 0.28, 0.86, 0.95], [-0.3, 0.98, 0.28, 0.9, 0.9], [0.4, 1.03, 0.28, 0.92, 0.96], [1.1, 1.17, 0.3, 0.96, 1.12],
+  [1.55, 1.19, 0.32, 0.98, 1.14], [2.05, 1.12, 0.38, 0.96, 1.05], [2.4, 0.98, 0.48, 0.9, 0.95]];
+const CANOPY = [[-1.15, 0.5, 0.78, 0.86, 0.84], [-0.6, 0.7, 0.8, 1.16, 1.08], [0.05, 0.72, 0.8, 1.34, 1.22], [0.6, 0.64, 0.82, 1.3, 1.18], [1.25, 0.46, 0.84, 1.1, 1.04], [1.8, 0.28, 0.86, 0.97, 0.95]];
+const WHEEL_Z = [-1.52, 1.5];
+// Smooth interpolation between stations (Catmull-Rom).
+function sample(st, z) {
+  let i = 0;
+  while (i < st.length - 2 && z > st[i + 1][0]) i++;
+  const a = st[Math.max(0, i - 1)], b = st[i], c = st[i + 1], d = st[Math.min(st.length - 1, i + 2)];
+  const t = Math.min(1, Math.max(0, (z - b[0]) / (c[0] - b[0])));
+  return b.map((v, k) => 0.5 * (2 * v + (c[k] - a[k]) * t + (2 * a[k] - 5 * v + 4 * c[k] - d[k]) * t * t + (3 * v - a[k] - 3 * c[k] + d[k]) * t * t * t));
+}
+function loft(st, arches) {
+  const M = 64, N = 40, pos = [], idx = [], z0 = st[0][0], z1 = st[st.length - 1][0];
+  for (let i = 0; i <= M; i++) {
+    const z = z0 + (z1 - z0) * i / M;
+    const [, w, floor, mid, crest] = sample(st, z);
+    for (let j = 0; j < N; j++) {
+      const th = j / N * Math.PI * 2, c = Math.cos(th), s = Math.sin(th);
+      const u = Math.sign(c) * Math.pow(Math.abs(c), 0.55);
+      const top = mid + (crest - mid) * Math.pow(Math.abs(u), 4);
+      const half = (top - floor) / 2;
+      let y = floor + half + Math.sign(s) * Math.pow(Math.abs(s), 0.6) * half;
+      if (arches && Math.abs(u) > 0.6) for (const wz of WHEEL_Z) {
+        const dz = z - wz;
+        if (Math.abs(dz) < 0.57) y = Math.max(y, 0.46 + Math.sqrt(0.57 * 0.57 - dz * dz));
+      }
+      pos.push(u * w, y, z);
+    }
+  }
+  for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) {
+    const a = i * N + j, b = i * N + (j + 1) % N, c = a + N, d = b + N;
+    idx.push(a, b, c, b, d, c);
+  }
+  for (const [row, front] of [[0, true], [M, false]]) {
+    const base = pos.length / 3;
+    let cx = 0, cy = 0;
+    for (let j = 0; j < N; j++) {
+      const p = (row * N + j) * 3;
+      pos.push(pos[p], pos[p + 1], pos[p + 2]);
+      cx += pos[p] / N; cy += pos[p + 1] / N;
+    }
+    const centre = pos.length / 3;
+    pos.push(cx, cy, row ? z1 : z0);
+    for (let j = 0; j < N; j++) {
+      const a = base + j, b = base + (j + 1) % N;
+      idx.push(centre, front ? b : a, front ? a : b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const caliper = new THREE.MeshStandardMaterial({ color: 0xffb300, metalness: 0.4, roughness: 0.3 });
+const heroTire = new THREE.TorusGeometry(0.36, 0.13, 16, 40).rotateY(Math.PI / 2);
+const heroLip = new THREE.TorusGeometry(0.33, 0.022, 8, 48).rotateY(Math.PI / 2);
+const heroDisc = new THREE.CylinderGeometry(0.25, 0.25, 0.06, 32).rotateZ(Math.PI / 2);
+const heroHub = new THREE.CylinderGeometry(0.08, 0.08, 0.12, 20).rotateZ(Math.PI / 2);
+const heroSpoke = new THREE.BoxGeometry(0.035, 0.3, 0.055).translate(0, 0.18, 0);
+const heroCaliper = new THREE.BoxGeometry(0.06, 0.13, 0.24);
+function makeHero(color) {
+  const car = new THREE.Group(), body = paint(color);
+  body.roughness = 0.24; body.metalness = 0.8;
+  add(car, loft(HULL, true), body);
+  add(car, loft(CANOPY, false), MAT.glass);
+  add(car, new RoundedBoxGeometry(1.7, 0.16, 3.0, 4, 0.07), MAT.dark, 0, 0.3, 0);
+  add(car, new RoundedBoxGeometry(1.9, 0.08, 0.5, 4, 0.035), MAT.dark, 0, 0.26, -2.35);
+  add(car, new RoundedBoxGeometry(1.75, 0.34, 0.14, 4, 0.06), MAT.dark, 0, 0.74, 2.4);
+  add(car, new RoundedBoxGeometry(1.5, 0.22, 0.4, 4, 0.08), MAT.dark, 0, 0.42, 2.25);
+  add(car, new RoundedBoxGeometry(2.0, 0.05, 0.34, 4, 0.022), MAT.dark, 0, 1.08, 2.28).rotation.x = -0.1;
+  for (const x of [-0.55, -0.28, 0, 0.28, 0.55]) add(car, new THREE.BoxGeometry(0.035, 0.2, 0.45), MAT.tire, x, 0.32, 2.32);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) add(car, new RoundedBoxGeometry(0.07, 0.24, 0.05, 2, 0.02), MAT.tail, s * (0.45 + k * 0.16), 0.75, 2.49).rotation.z = -s * 0.35;
+    add(car, pipeGeo, MAT.rim, s * 0.22, 0.52, 2.48).scale.set(1.5, 1.2, 2);
+    add(car, new RoundedBoxGeometry(0.46, 0.07, 0.2, 3, 0.03), MAT.head, s * 0.62, 0.66, -2.3).rotation.y = -s * 0.45;
+    add(car, new RoundedBoxGeometry(0.25, 0.11, 0.2, 3, 0.05), body, s * 1.16, 1.08, -0.7);
+    add(car, new THREE.BoxGeometry(0.3, 0.04, 0.06), MAT.dark, s * 1.0, 1.02, -0.7);
+    add(car, new RoundedBoxGeometry(0.12, 0.3, 0.7, 4, 0.05), MAT.dark, s * 1.0, 0.62, 0.55);
+    for (const z of WHEEL_Z) {
+      const x = s * 1.08, y = 0.49;
+      add(car, heroTire, MAT.tire, x, y, z);
+      add(car, heroDisc, MAT.dark, x - s * 0.04, y, z);
+      add(car, heroCaliper, caliper, x + s * 0.01, y + 0.17, z + 0.1);
+      add(car, heroLip, MAT.rim, x + s * 0.12, y, z);
+      add(car, heroHub, MAT.rim, x + s * 0.07, y, z);
+      for (let k = 0; k < 10; k++) add(car, heroSpoke, MAT.rim, x + s * 0.09, y, z).rotation.x = k * Math.PI / 5 + (k % 2 ? 0.08 : -0.08);
+    }
+  }
+  return finishCar(car, body, 2.5, 1.0, 0.66);
+}
+// Nitro flames and headlight beams, shared by every car.
+function finishCar(car, body, n, h, nose) {
+  const flames = new THREE.Group();
+  for (const s of [-1, 1]) {
+    add(flames, flameOGeo, MAT.flameO, s * 0.45, 0.55, n + 0.12);
+    add(flames, flameBGeo, MAT.flameB, s * 0.45, 0.55, n + 0.12);
+  }
+  flames.visible = false;
+  const beams = new THREE.Group();
+  for (const s of [-1, 1]) add(beams, beamGeo, beamMat, s * h * 0.6, nose, -n - 0.15).rotation.x = -0.04;
+  beams.visible = false;
+  car.add(flames, beams);
+  car.userData = { flames, beams, body, half: n };
+  return car;
+}
+
 function makeCar(type, color) {
+  if (type === 7) return makeHero(color);
   const d = SHAPES[type], car = new THREE.Group(), body = paint(color), h = d.w / 2, n = d.len;
   add(car, profile([[-n, 0.45], [n - 0.15, 0.4], [n + 0.1, 0.45, n, d.nose], [1.0, 0.95, 0.6, 0.93], [-1.4, 0.98], [-n + 0.1, 1.02, -n, 0.85]], d.w, 0.14), body);
   add(car, profile([[-1.35, 0.95], [1.0, 0.92], [0.45, d.roof, -0.1, d.roof], [-0.6, d.roof + 0.02], [-1.0, d.roof - 0.1, -1.35, 0.95]], d.w * 0.74, 0.1), MAT.glass);
@@ -357,25 +469,14 @@ function makeCar(type, color) {
   }
   if (d.fin) add(car, profile([[-n + 0.2, 1.0], [0.2, d.roof], [-n + 0.2, d.wing + 0.12]], 0.1, 0.02), body);
   if (d.wing2) add(car, new RoundedBoxGeometry(d.w, 0.06, 0.34, 3, 0.02), body, 0, d.wing - 0.22, n - 0.02);
-  const flames = new THREE.Group();
-  for (const s of [-1, 1]) {
-    add(flames, flameOGeo, MAT.flameO, s * 0.45, 0.55, n + 0.12);
-    add(flames, flameBGeo, MAT.flameB, s * 0.45, 0.55, n + 0.12);
-  }
-  flames.visible = false;
-  const beams = new THREE.Group();
-  for (const s of [-1, 1]) add(beams, beamGeo, beamMat, s * h * 0.6, d.nose, -n - 0.15).rotation.x = -0.04;
-  beams.visible = false;
-  car.add(flames, beams);
-  car.userData = { flames, beams, body, half: n };
-  return car;
+  return finishCar(car, body, n, h, d.nose);
 }
 let player = null;
 function refreshPlayer() {
   if (player) {
     scene.remove(player);
     player.userData.body.dispose();
-    const shared = [pipeGeo, lampRing, fenderGeo, tireGeo, rimGeo, spokeGeo, flameOGeo, flameBGeo, beamGeo];
+    const shared = [heroTire, heroLip, heroDisc, heroHub, heroSpoke, heroCaliper, pipeGeo, lampRing, fenderGeo, tireGeo, rimGeo, spokeGeo, flameOGeo, flameBGeo, beamGeo];
     player.traverse(o => o.isMesh && !shared.includes(o.geometry) && o.geometry.dispose());
   }
   const i = state === 'garage' ? view : save.car;

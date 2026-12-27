@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.legends.race3d'
     compileSdk 34
-    defaultConfig { applicationId 'com.legends.race3d'; minSdk 26; targetSdk 34; versionCode 5; versionName '1.4' }
+    defaultConfig { applicationId 'com.legends.race3d'; minSdk 26; targetSdk 34; versionCode 6; versionName '1.5' }
     sourceSets { main { assets.srcDirs = ['../../web'] } }
     signingConfigs { release {
         storeFile file(System.getenv('KEYSTORE') ?: '../../release.jks')
