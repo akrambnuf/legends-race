@@ -33,6 +33,19 @@ server.listen(0, async () => {
     } catch (e) { log.push(tag + ' FAILED ' + e.message.slice(0, 300)); }
     await p.close();
   }
+  {
+    const p = await b.newPage({ viewport: { width: 844, height: 390 } });
+    p.on('pageerror', e => log.push('garage ERROR ' + e.message));
+    await p.goto('http://localhost:' + server.address().port + '/');
+    await p.evaluate(() => localStorage.setItem('legends3d', '{"coins":20000,"world":"sunset"}'));
+    await p.reload(); await p.waitForTimeout(5000);
+    await p.click('#toGarage', { timeout: 90000 });
+    for (const [i, name] of ['البرق الأزرق', 'الفهد الأسود', 'الإمبراطور'].entries()) {
+      await p.getByText(name).click({ timeout: 90000 }); await p.click('#buy', { timeout: 90000 }); await p.waitForTimeout(1500);
+      await p.screenshot({ path: `${out}/car-${i + 5}.png`, timeout: 90000 });
+    }
+    await p.close();
+  }
   fs.writeFileSync(out + '/log.txt', log.slice(0, 200).join('\n') || 'no errors');
   await b.close(); server.close();
 });

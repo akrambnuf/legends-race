@@ -8,6 +8,8 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+import * as audio from './audio.js';
+
 const L = window.Logic;
 const $ = id => document.getElementById(id);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -323,7 +325,10 @@ const SHAPES = [
   { w: 2.0, nose: 0.62, roof: 1.42, wing: 1.12, len: 2.2 },
   { w: 2.08, nose: 0.56, roof: 1.34, wing: 1.2, len: 2.3 },
   { w: 2.16, nose: 0.5, roof: 1.27, wing: 1.32, len: 2.35 },
-  { w: 2.24, nose: 0.44, roof: 1.2, wing: 1.42, len: 2.45 }
+  { w: 2.24, nose: 0.44, roof: 1.2, wing: 1.42, len: 2.45 },
+  { w: 2.1, nose: 0.4, roof: 1.16, wing: 1.2, len: 2.55, fin: true },
+  { w: 2.34, nose: 0.42, roof: 1.12, wing: 1.3, len: 2.45, wing2: true },
+  { w: 2.36, nose: 0.38, roof: 1.14, wing: 1.55, len: 2.65, fin: true, wing2: true }
 ];
 function makeCar(type, color) {
   const d = SHAPES[type], car = new THREE.Group(), body = paint(color), h = d.w / 2, n = d.len;
@@ -350,6 +355,8 @@ function makeCar(type, color) {
       for (let k = 0; k < 3; k++) add(car, spokeGeo, MAT.rim, s * (h + 0.2), 0.47, z).rotation.x = k * Math.PI / 3;
     }
   }
+  if (d.fin) add(car, profile([[-n + 0.2, 1.0], [0.2, d.roof], [-n + 0.2, d.wing + 0.12]], 0.1, 0.02), body);
+  if (d.wing2) add(car, new RoundedBoxGeometry(d.w, 0.06, 0.34, 3, 0.02), body, 0, d.wing - 0.22, n - 0.02);
   const flames = new THREE.Group();
   for (const s of [-1, 1]) {
     add(flames, flameOGeo, MAT.flameO, s * 0.45, 0.55, n + 0.12);
@@ -477,33 +484,9 @@ document.addEventListener('fullscreenchange', () => setTimeout(resize, 100));
 if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => setTimeout(resize, 150));
 
 // ---------- audio ----------
-let ac = null, engine = null, engineGain = null, engineFilter = null;
-function unlockAudio() {
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  if (!ac) {
-    ac = new AC();
-    engine = ac.createOscillator(); engine.type = 'sawtooth';
-    engineFilter = ac.createBiquadFilter(); engineFilter.type = 'lowpass'; engineFilter.frequency.value = 500;
-    engineGain = ac.createGain(); engineGain.gain.value = 0;
-    engine.connect(engineFilter).connect(engineGain).connect(ac.destination);
-    engine.start();
-  }
-  if (ac.state === 'suspended') ac.resume();
-}
-function tone(freq, dur, type = 'square', to = freq, vol = 0.15) {
-  if (!ac || save.muted) return;
-  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  o.frequency.exponentialRampToValueAtTime(to, t + dur);
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(ac.destination);
-  o.start(t); o.stop(t + dur);
-}
-addEventListener('pointerdown', unlockAudio);
-addEventListener('keydown', unlockAudio);
+addEventListener('pointerdown', audio.unlock);
+addEventListener('keydown', audio.unlock);
+const tone = audio.tone;
 
 // ---------- state ----------
 let state = 'menu', view = save.car;
@@ -660,12 +643,7 @@ function loop(now) {
   player.userData.flames.visible = boosting && moving;
   player.userData.flames.scale.z = 0.85 + Math.random() * 0.35;
   player.userData.beams.visible = save.quality !== 'low' && (theme.night || boosting);
-  if (engineGain) {
-    const t = ac.currentTime;
-    engineGain.gain.setTargetAtTime(moving && !save.muted ? 0.06 : 0, t, 0.08);
-    engine.frequency.setTargetAtTime(45 + speed * 1.6 + (boosting ? 30 : 0), t, 0.08);
-    engineFilter.frequency.setTargetAtTime(300 + speed * 12, t, 0.1);
-  }
+  audio.update({ driving: moving, speed, boost: boosting, brake: input.brake, car: save.car, muted: save.muted, musicOn: save.music });
   frameCamera(dt);
   composer.render();
   requestAnimationFrame(loop);
@@ -685,6 +663,7 @@ function ui() {
   $$('.bank').forEach(e => { e.textContent = save.coins; });
   $$('.best').forEach(e => { e.textContent = save.best; });
   $$('.mute').forEach(e => { e.textContent = save.muted ? '🔇' : '🔊'; });
+  $('music').textContent = save.music ? '🎵 الموسيقى: تعمل' : '🎵 الموسيقى: متوقفة';
   chips($('worlds'), ['الصحراء الذهبية', 'مدينة النيون', 'البوابة الفضائية', 'غروب المدينة'], L.WORLDS.indexOf(save.world), i => { save.world = L.WORLDS[i]; persist(); buildWorld(); ui(); });
   chips($('quality'), ['اقتصادي', 'متوازن', 'فائق'], L.QUALITIES.indexOf(save.quality), i => {
     const was = save.quality;
@@ -710,6 +689,7 @@ $('play').onclick = start;
 $('again').onclick = start;
 $('resume').onclick = pause;
 $('pauseBtn').onclick = pause;
+$('music').onclick = () => { save.music = !save.music; persist(); ui(); };
 $('toGarage').onclick = () => { view = save.car; show('garage'); refreshPlayer(); };
 $$('.home').forEach(b => { b.onclick = home; });
 $$('.mute').forEach(b => { b.onclick = () => { save.muted = !save.muted; persist(); ui(); }; });
@@ -758,8 +738,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (keyName(e)) input[keyName(e)] = false; });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (state === 'racing') pause(); if (ac) ac.suspend(); }
-  else if (ac) ac.resume();
+  if (document.hidden) { if (state === 'racing') pause(); audio.suspend(); }
+  else audio.resume();
 });
 // Android back button: returns true when the game handled it.
 window.onAndroidBack = () => {

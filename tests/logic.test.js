@@ -8,7 +8,7 @@ assert.strictEqual(L.loadSave('{"owned":[2],"car":2}').car, 2);
 // Survival: a bot that changes one lane per 0.2 s (after 0.35 s reaction) at the fastest car + nitro never crashes.
 let rows = 0;
 for (let seed = 1; seed <= 300; seed++) {
-  const rand = L.rng(seed), speed = 360 * 1.15 / 3.6, dt = 1 / 60;
+  const rand = L.rng(seed), speed = Math.max(...L.CARS.map(c => c.top)) * 1.15 / 3.6, dt = 1 / 60;
   let list = [], lane = 1, next = 0, react = 0, target = 1;
   for (let t = 0; t < 60; t += dt) {
     const far = list.reduce((z, r) => Math.min(z, r.z), -40);
