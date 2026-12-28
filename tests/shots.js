@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
 const web = path.join(__dirname, '../web'), out = path.join(__dirname, '../shots');
 fs.mkdirSync(out, { recursive: true });
-const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.glb': 'model/gltf-binary', '.png': 'image/png', '.md': 'text/plain', '.txt': 'text/plain' };
 const server = http.createServer((q, r) => {
   const u = q.url.split('?')[0], f = path.join(web, u === '/' ? 'index.html' : u);
   if (!fs.existsSync(f)) { r.writeHead(u === '/favicon.ico' ? 204 : 404); return r.end(); }

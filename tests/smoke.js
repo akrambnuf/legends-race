@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
 const web = path.join(__dirname, '../web');
-const src = fs.readFileSync(web + '/game.js', 'utf8');
+const src = fs.readdirSync(web).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(web + '/' + f, 'utf8')).join('\n');
 const names = [...new Set([...src.matchAll(/THREE\.(\w+)/g)].map(m => m[1]))];
 const stub = `function U(){const s={};const f=function(){};const p=new Proxy(f,{
  get(_,k){if(k in s)return s[k];if(k===Symbol.toPrimitive)return()=>0;if(k==='then'||typeof k==='symbol')return undefined;

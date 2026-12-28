@@ -9,6 +9,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 import * as audio from './audio.js';
+import { loadCarTemplate, carTemplateReady, makeRealCar, rollWheels } from './realcar.js';
+import { mesaGeometry, canyonPlacements } from './canyon.js';
+import { Particles } from './particles.js';
 
 const L = window.Logic;
 const $ = id => document.getElementById(id);
@@ -144,6 +147,7 @@ const THEMES = {
 const PERIOD = 300;
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const rock = new THREE.IcosahedronGeometry(1, 1);
+const canyonGeo = mesaGeometry();
 const poleGeo = new THREE.CylinderGeometry(0.09, 0.14, 7, 8).translate(0, 3.5, 0);
 const bulbGeo = new THREE.SphereGeometry(0.32, 10, 8);
 const coneGeo = new THREE.ConeGeometry(2.4, 7, 20, 1, true).translate(0, -3.5, 0);
@@ -228,6 +232,8 @@ function buildWorld() {
       rocks.push({ p: [s * (12 + size + rand() * 55), size * 0.3, -rand() * PERIOD], s: [size, size * (0.6 + rand()), size], r: [rand(), rand() * 6, rand()] });
     }
     instanced(chunk, rock, std({ color: 0x9a5a2e, roughness: 0.95, flatShading: true }), rocks);
+    // Canyon walls: sandstone mesas with strata, set back from the road on both sides.
+    instanced(chunk, canyonGeo, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true })), canyonPlacements(rand, low));
   } else {
     const palettes = save.world === 'sunset' ? [['#ff9a4a', '#ffd9a0'], ['#ff6a3a', '#ffc070'], ['#7fe0d8', '#ffb060']] : save.world === 'neon' ? [['#38d6ff', '#9ff3ff'], ['#b05cff', '#ff6ad5'], ['#ffd27a', '#38d6ff']] : [['#ff55d0', '#ffffff'], ['#b05cff', '#7a8cff'], ['#ff8ae0', '#c58cff']];
     palettes.forEach((colors, k) => {
@@ -270,6 +276,7 @@ function buildWorld() {
   hills.visible = save.world === 'desert';
   scene.fog = new THREE.Fog(th.sky, th.fog[0], th.fog[1]);
   groundMat.color.set(th.ground);
+  dustRGB = new THREE.Color(th.ground).lerp(new THREE.Color(0xffffff), 0.45).toArray();
   hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
   sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
   renderer.toneMappingExposure = th.exposure;
@@ -472,15 +479,32 @@ function makeCar(type, color) {
   return finishCar(car, body, n, h, d.nose);
 }
 let player = null;
+// Sports cars 3 to 6 use the CarConcept model when it has loaded; the rest keep the procedural designs.
+const usesRealModel = i => i >= 3 && i <= 6;
+function makePlayer(i, col) {
+  if (usesRealModel(i) && carTemplateReady()) {
+    const real = makeRealCar(col);
+    if (real) {
+      const car = finishCar(real.group, real.body, 2.3, 0.95, 0.62);
+      car.userData.real = real;
+      return car;
+    }
+  }
+  return makeCar(i, col);
+}
 function refreshPlayer() {
   if (player) {
     scene.remove(player);
+    const real = player.userData.real;
+    if (real) real.mats.forEach(m => m.dispose());
     player.userData.body.dispose();
-    const shared = [heroTire, heroLip, heroDisc, heroHub, heroSpoke, heroCaliper, pipeGeo, lampRing, fenderGeo, tireGeo, rimGeo, spokeGeo, flameOGeo, flameBGeo, beamGeo];
-    player.traverse(o => o.isMesh && !shared.includes(o.geometry) && o.geometry.dispose());
+    if (!real) {
+      const shared = [heroTire, heroLip, heroDisc, heroHub, heroSpoke, heroCaliper, pipeGeo, lampRing, fenderGeo, tireGeo, rimGeo, spokeGeo, flameOGeo, flameBGeo, beamGeo];
+      player.traverse(o => o.isMesh && !shared.includes(o.geometry) && o.geometry.dispose());
+    }
   }
   const i = state === 'garage' ? view : save.car;
-  player = makeCar(i, L.COLORS[save.colors[i]]);
+  player = makePlayer(i, L.COLORS[save.colors[i]]);
   scene.add(player);
 }
 
@@ -527,6 +551,37 @@ function nearMiss() {
   score += 150; toastTime = 0.9;
   $('toast').classList.remove('hidden');
   tone(700, 0.18, 'triangle', 1500, 0.12);
+}
+
+// ---------- particles: nitro sparks at the exhaust, dust under braking ----------
+const sparks = new Particles(scene, { max: 240, size: 0.16, additive: true });
+const dust = new Particles(scene, { max: 300, size: 0.55, additive: false });
+let dustRGB = [0.8, 0.7, 0.55], sparkAcc = 0, dustAcc = 0;
+const exhaustPt = new THREE.Vector3();
+function emitParticles(dt) {
+  const tailZ = player.userData.half, sp = speed;
+  if (boosting) {
+    sparkAcc += dt * 90;
+    while (sparkAcc >= 1) {
+      sparkAcc -= 1;
+      exhaustPt.set((Math.random() < 0.5 ? -1 : 1) * 0.42, 0.5, tailZ + 0.1);
+      player.localToWorld(exhaustPt);
+      const hot = Math.random() < 0.6;
+      // Velocities are in the world frame, where the road moves toward the camera at the car's speed.
+      sparks.emit(exhaustPt.x, exhaustPt.y, exhaustPt.z, (Math.random() - 0.5) * 1.2, Math.random() * 0.8, sp + 4 + Math.random() * 6,
+        hot ? 1 : 0.45, hot ? 0.55 : 0.75, hot ? 0.15 : 1, 1, 0.22 + Math.random() * 0.2, 0);
+    }
+  }
+  if (input.brake && sp > 6) {
+    dustAcc += dt * 45;
+    while (dustAcc >= 1) {
+      dustAcc -= 1;
+      exhaustPt.set((Math.random() < 0.5 ? -1 : 1) * 1.0, 0.15, tailZ - 0.5);
+      player.localToWorld(exhaustPt);
+      dust.emit(exhaustPt.x, exhaustPt.y, exhaustPt.z, (Math.random() - 0.5) * 2.2, 0.6 + Math.random() * 1.2, sp * 0.9 + Math.random() * 2,
+        dustRGB[0], dustRGB[1], dustRGB[2], 0.45, 0.9 + Math.random() * 0.6, 0.4);
+    }
+  }
 }
 
 // ---------- post processing ----------
@@ -615,6 +670,7 @@ function start() {
   clearTraffic();
   rand = L.rng(Date.now());
   toastTime = 0; $('toast').classList.add('hidden');
+  camInit = false;
   speed = 30; lane = 1; score = 0; runCoins = 0; nitro = 1; boosting = false; coinTimer = 1.5;
   show('racing');
   refreshPlayer();
@@ -707,6 +763,9 @@ function update(dt) {
 }
 
 const look = new THREE.Vector3();
+// The chase rig eases toward its target instead of snapping, so lane changes feel weighty.
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tgtPos = new THREE.Vector3(), tgtLook = new THREE.Vector3();
+let camInit = false, camRoll = 0;
 function frameCamera(dt) {
   const portrait = camera.aspect < 1;
   if (state === 'menu' || state === 'garage') {
@@ -716,9 +775,22 @@ function frameCamera(dt) {
     camera.position.set(portrait ? 0 : 3.2, portrait ? 3.6 : 2.8, portrait ? 11 : 7.5);
     look.set(portrait ? 0 : 3.2, portrait ? -1.2 : 0.6, 0);
     camera.fov = portrait ? 62 : 52;
+    camInit = false; camRoll = 0;
   } else {
-    camera.position.set(player.position.x * 0.62, portrait ? 4.6 : 3.3, portrait ? 10.5 : 7.6);
-    look.set(player.position.x * 0.8, 1, -9);
+    const x = player.position.x;
+    tgtPos.set(x * 0.62, portrait ? 4.6 : 3.3, portrait ? 10.5 : 7.6);
+    tgtLook.set(x * 0.8, 1, -9);
+    if (!camInit || camPos.distanceTo(tgtPos) > 6) {
+      camPos.copy(tgtPos); camLook.copy(tgtLook); camInit = true; // first frame or a large jump: snap
+    } else {
+      const k = 1 - Math.exp(-dt * 6);
+      camPos.lerp(tgtPos, k); camLook.lerp(tgtLook, k);
+    }
+    camera.position.copy(camPos);
+    look.copy(camLook);
+    // Slight roll into the lane the car is moving toward.
+    const rollT = Math.max(-0.05, Math.min(0.05, (L.LANES[lane] - x) * 0.02));
+    camRoll += (rollT - camRoll) * Math.min(1, dt * 5);
     const fov = (portrait ? 72 : 60) + (boosting ? 15 : 0);
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 5);
   }
@@ -727,6 +799,7 @@ function frameCamera(dt) {
     camera.position.y += (Math.random() - 0.5) * 0.05;
   }
   camera.lookAt(look);
+  camera.rotateZ(camRoll);
   camera.updateProjectionMatrix();
 }
 
@@ -736,6 +809,8 @@ function loop(now) {
   last = now;
   if (state === 'racing') update(dt);
   const moving = state === 'racing';
+  if (moving) { rollWheels(player.userData.real, speed * dt); emitParticles(dt); }
+  sparks.update(dt); dust.update(dt);
   if (moving) scroll += speed * dt;
   world.position.z = scroll % PERIOD;
   for (const t of Object.values(tex)) t.offset.y = (scroll / TILE) % 1;
@@ -853,3 +928,5 @@ refreshPlayer();
 buildWorld();
 ui();
 requestAnimationFrame(loop);
+// The car model loads in the background; once it is ready, swap the menu and garage cars to it.
+loadCarTemplate().then(ok => { if (ok && (state === 'menu' || state === 'garage')) refreshPlayer(); });

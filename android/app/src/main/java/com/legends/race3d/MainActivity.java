@@ -34,7 +34,9 @@ public class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 if (!HOST.equals(r.getUrl().getHost())) return null;
                 String path = r.getUrl().getPath().substring(1);
-                String mime = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html";
+                String mime = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css"
+                    : path.endsWith(".glb") ? "model/gltf-binary" : path.endsWith(".png") ? "image/png"
+                    : path.endsWith(".md") || path.endsWith(".txt") ? "text/plain" : "text/html";
                 try {
                     return new WebResourceResponse(mime, "utf-8", getAssets().open(path));
                 } catch (IOException e) {
