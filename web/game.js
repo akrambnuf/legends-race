@@ -948,7 +948,13 @@ window.onAndroidBack = () => {
 };
 
 // Read-only state for automated checks (screenshot and drift tests).
-window.aubierDebug = () => ({ state, speed, slip: chassis.slip, drifting, steerDemand: chassis.a, marks: skid.next });
+window.aubierDebug = () => {
+  // World z of named parts: negative z is the nose, so this shows whether the model faces the right way.
+  const zOf = names => { let z = null; if (player) player.traverse(o => { if (z === null && names.includes(o.name)) z = +o.getWorldPosition(new THREE.Vector3()).z.toFixed(3); }); return z; };
+  return { state, speed, slip: chassis.slip, drifting, steerDemand: chassis.a, marks: skid.next,
+    frontWheelsZ: zOf(['WheelFrontL', 'WheelFrontR']), rearWheelsZ: zOf(['WheelRearL', 'WheelRearR']),
+    headlightsZ: zOf(['BodyHeadlights']), taillightsZ: zOf(['BodyTaillights']) };
+};
 refreshPlayer();
 buildWorld();
 ui();
