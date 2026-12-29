@@ -947,6 +947,8 @@ window.onAndroidBack = () => {
   return true;
 };
 
+// Read-only state for automated checks (screenshot and drift tests).
+window.aubierDebug = () => ({ state, speed, slip: chassis.slip, drifting, steerDemand: chassis.a, marks: skid.next });
 refreshPlayer();
 buildWorld();
 ui();

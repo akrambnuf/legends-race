@@ -64,12 +64,16 @@ server.listen(0, async () => {
     await p.reload(); await p.waitForTimeout(6000);
     await p.click('#play', { timeout: 90000 });
     await p.waitForTimeout(1500);
-    await p.keyboard.down('ArrowDown'); await p.waitForTimeout(1200);
+    await p.keyboard.down('ArrowDown'); await p.waitForTimeout(2500);
     await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(500);
+    const st1 = await p.evaluate(() => window.aubierDebug && window.aubierDebug());
     await p.screenshot({ path: `${out}/drift-1.png`, timeout: 90000 });
+    await p.screenshot({ path: `${out}/drift-tyres.png`, timeout: 90000, clip: { x: 200, y: 170, width: 320, height: 200 } });
     await p.waitForTimeout(400);
+    const st2 = await p.evaluate(() => window.aubierDebug && window.aubierDebug());
     await p.screenshot({ path: `${out}/drift-2.png`, timeout: 90000 });
     await p.keyboard.up('ArrowDown');
+    log.push('drift state 1 ' + JSON.stringify(st1) + ' | state 2 ' + JSON.stringify(st2));
     await p.close();
   }
   fs.writeFileSync(out + '/log.txt', log.slice(0, 200).join('\n') || 'no errors');
