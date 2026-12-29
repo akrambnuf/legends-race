@@ -43,10 +43,12 @@
     return d;
   }
   // A row blocks at most two of four lanes. Cars in one row share z and speed.
-  function makeRow(rand, z) {
+  // Difficulty rises from 0 to 1 with score. Denser rows and faster traffic; a row still leaves two lanes open.
+  function difficulty(score) { return Math.min(1, Math.max(0, score / 6000)); }
+  function makeRow(rand, z, d = 0) {
     const lanes = [0, 1, 2, 3];
-    const n = rand() < 0.45 ? 2 : 1;
-    const speed = 18 + rand() * 20;
+    const n = rand() < 0.45 + 0.3 * d ? 2 : 1;
+    const speed = 18 + rand() * 20 + 12 * d;
     const cars = [];
     for (let i = 0; i < n; i++) cars.push({ lane: lanes.splice(Math.floor(rand() * lanes.length), 1)[0], truck: rand() < 0.3 });
     return { z, speed, cars, passed: false };
@@ -62,6 +64,6 @@
     }
     return rows;
   }
-  g.Logic = { LANES, ROW_GAP, CARS, COLORS, WORLDS, QUALITIES, rng, defaults, loadSave, makeRow, stepRows };
+  g.Logic = { LANES, ROW_GAP, CARS, COLORS, WORLDS, QUALITIES, rng, defaults, loadSave, difficulty, makeRow, stepRows };
   if (typeof module !== 'undefined') module.exports = g.Logic;
 })(typeof window !== 'undefined' ? window : globalThis);

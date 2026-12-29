@@ -699,7 +699,7 @@ function steer(d) { if (state === 'racing') lane = Math.max(0, Math.min(3, lane 
 function spawn() {
   const farthest = rows.reduce((z, r) => Math.min(z, r.z), -40);
   if (farthest < -300) return;
-  const row = L.makeRow(rand, farthest - L.ROW_GAP - rand() * 30);
+  const row = L.makeRow(rand, farthest - L.ROW_GAP - rand() * 30, L.difficulty(score));
   for (const c of row.cars) {
     c.mesh = (c.truck ? truckProto : carProtos[Math.floor(rand() * carProtos.length)]).clone();
     scene.add(c.mesh);
@@ -770,6 +770,7 @@ function update(dt) {
   $('score').textContent = Math.floor(score);
   $('runCoins').textContent = runCoins;
   $('speed').textContent = Math.round(speed * 3.6);
+  $('gear').textContent = Math.min(6, 1 + Math.floor(speed * 3.6 / 65)); // one gear per 65 km/h, six gears
   $('nitroBar').style.width = nitro * 100 + '%';
 }
 
