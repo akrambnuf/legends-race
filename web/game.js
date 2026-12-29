@@ -953,7 +953,7 @@ window.aubierDebug = () => {
   const zOf = names => { let z = null; if (player) player.traverse(o => { if (z === null && names.includes(o.name)) z = +o.getWorldPosition(new THREE.Vector3()).z.toFixed(3); }); return z; };
   return { state, speed, slip: chassis.slip, drifting, steerDemand: chassis.a, marks: skid.next,
     frontWheelsZ: zOf(['WheelFrontL', 'WheelFrontR']), rearWheelsZ: zOf(['WheelRearL', 'WheelRearR']),
-    template: templateOrientation(), playerRot: player ? [player.rotation.x, player.rotation.y, player.rotation.z].map(v => +v.toFixed(3)) : null, playerPos: player ? [player.position.x, player.position.y, player.position.z].map(v => +v.toFixed(3)) : null };
+    template: templateOrientation() };
 };
 refreshPlayer();
 buildWorld();

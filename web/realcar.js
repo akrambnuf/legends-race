@@ -118,7 +118,10 @@ function buildTemplate(src) {
 export function makeRealCar(hex) {
   if (!tpl) return null;
   try {
-    const group = tpl.root.clone();
+    // The model keeps its orientation on a child node. The game's per-frame rotations act on the outer group,
+    // so they never overwrite the nose-to-(-Z) orientation.
+    const group = new THREE.Group();
+    group.add(tpl.root.clone());
     const mats = [];
     group.traverse(o => {
       if (!o.isMesh) return;
