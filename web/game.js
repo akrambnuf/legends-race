@@ -648,6 +648,7 @@ const tone = audio.tone;
 let state = 'menu', view = save.car;
 let speed = 0, lane = 1, score = 0, runCoins = 0, nitro = 1, boosting = false;
 let rows = [], coinTimer = 2, scroll = 0, spin = 0;
+let lateralV = 0, bodyRoll = 0, bodyPitch = 0, prevSpeed = 0; // steering and body-dynamics state
 const input = { nitro: false, brake: false };
 let rand = L.rng(Date.now());
 
@@ -671,7 +672,8 @@ function start() {
   rand = L.rng(Date.now());
   toastTime = 0; $('toast').classList.add('hidden');
   camInit = false;
-  speed = 30; lane = 1; score = 0; runCoins = 0; nitro = 1; boosting = false; coinTimer = 1.5;
+  lateralV = 0; bodyRoll = 0; bodyPitch = 0;
+  speed = 30; prevSpeed = 30; lane = 1; score = 0; runCoins = 0; nitro = 1; boosting = false; coinTimer = 1.5;
   show('racing');
   refreshPlayer();
   player.position.set(L.LANES[lane], 0, 0);
@@ -723,10 +725,19 @@ function update(dt) {
   speed += (target - speed) * Math.min(1, dt * rate);
   score += speed * dt * (boost ? 2 : 1);
 
+  // Lateral motion is a damped spring toward the lane (slight overshoot is damped out), so lane changes carry momentum.
   const x = player.position.x, tx = L.LANES[lane];
-  player.position.x = x + (tx - x) * Math.min(1, dt * 13);
-  player.rotation.z = (x - tx) * 0.035;
-  player.rotation.y = (x - tx) * 0.045;
+  const w = 9, zeta = 0.9;
+  lateralV += ((tx - x) * w * w - 2 * zeta * w * lateralV) * dt;
+  player.position.x = x + lateralV * dt;
+  // Body dynamics: roll into the lateral motion, pitch with longitudinal acceleration (nose up on throttle, dive on brakes).
+  const longA = dt > 0 ? (speed - prevSpeed) / dt : 0;
+  prevSpeed = speed;
+  bodyRoll += (-lateralV * 0.035 - bodyRoll) * Math.min(1, dt * 8);
+  bodyPitch += (longA * 0.0025 - bodyPitch) * Math.min(1, dt * 6);
+  player.rotation.z = Math.max(-0.12, Math.min(0.12, bodyRoll));
+  player.rotation.x = Math.max(-0.06, Math.min(0.06, bodyPitch));
+  player.rotation.y = lateralV * 0.04;
 
   L.stepRows(rows, dt, speed);
   spawn();
