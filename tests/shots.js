@@ -56,7 +56,8 @@ server.listen(0, async () => {
   }
   {
     // Forced drift: the real-model car brakes at moderate speed, then steers hard so the tyres let go.
-    const p = await b.newPage({ viewport: { width: 844, height: 390 } });
+    // Rendered at 2x so the tyres and tyre marks can be checked by eye.
+    const p = await b.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2 });
     p.on('pageerror', e => log.push('drift ERROR ' + e.message));
     p.on('console', m => m.type() === 'error' && log.push('drift error ' + m.text().slice(0, 300)));
     await p.goto('http://localhost:' + server.address().port + '/');
@@ -68,7 +69,7 @@ server.listen(0, async () => {
     await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(500);
     const st1 = await p.evaluate(() => window.aubierDebug && window.aubierDebug());
     await p.screenshot({ path: `${out}/drift-1.png`, timeout: 90000 });
-    await p.screenshot({ path: `${out}/drift-tyres.png`, timeout: 90000, clip: { x: 200, y: 170, width: 320, height: 200 } });
+    await p.screenshot({ path: `${out}/drift-tyres.png`, timeout: 90000, clip: { x: 250, y: 190, width: 260, height: 200 } });
     await p.waitForTimeout(400);
     const st2 = await p.evaluate(() => window.aubierDebug && window.aubierDebug());
     await p.screenshot({ path: `${out}/drift-2.png`, timeout: 90000 });
