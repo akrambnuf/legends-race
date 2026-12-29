@@ -54,6 +54,24 @@ server.listen(0, async () => {
     for (let i = 0; i < 4; i++) { await p.waitForTimeout(3500); await p.screenshot({ path: `${out}/hero-${i}.png`, timeout: 90000 }); }
     await p.close();
   }
+  {
+    // Forced drift: the real-model car brakes at moderate speed, then steers hard so the tyres let go.
+    const p = await b.newPage({ viewport: { width: 844, height: 390 } });
+    p.on('pageerror', e => log.push('drift ERROR ' + e.message));
+    p.on('console', m => m.type() === 'error' && log.push('drift error ' + m.text().slice(0, 300)));
+    await p.goto('http://localhost:' + server.address().port + '/');
+    await p.evaluate(() => localStorage.setItem('legends3d', '{"owned":[0,4],"car":4,"world":"desert","quality":"high"}'));
+    await p.reload(); await p.waitForTimeout(6000);
+    await p.click('#play', { timeout: 90000 });
+    await p.waitForTimeout(1500);
+    await p.keyboard.down('ArrowDown'); await p.waitForTimeout(1200);
+    await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(500);
+    await p.screenshot({ path: `${out}/drift-1.png`, timeout: 90000 });
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: `${out}/drift-2.png`, timeout: 90000 });
+    await p.keyboard.up('ArrowDown');
+    await p.close();
+  }
   fs.writeFileSync(out + '/log.txt', log.slice(0, 200).join('\n') || 'no errors');
   await b.close(); server.close();
 });
