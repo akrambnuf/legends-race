@@ -7,7 +7,8 @@ const MODEL = 'assets/car/CarConcept.glb';
 const LENGTH = 4.6;   // metres, nose to tail
 const GROUND = 0.03;  // lowest point of the tyres sits just above the asphalt (road plane is at y 0.012)
 // Interior and hidden parts: never visible from the chase camera, so they are removed to save draw calls.
-const PRUNE = /^(Interior|Engine|Axles|License|BodyHoodInterior|BodyHoodUnder|BodyUnderside|BodyWindshieldWipers)/;
+// BodyUnderside is not listed: the body and wheel nodes are its children, so pruning it would remove them too.
+const PRUNE = /^(Interior|Engine|Axles|License|BodyHoodInterior|BodyHoodUnder|BodyWindshieldWipers)/;
 // Wheel parts that rotate with the road (brake pads stay still).
 const WHEEL = /^Wheel(Front|Rear)[LR](Rim|BrakeDisc)?$/;
 
