@@ -57,14 +57,23 @@ function buildTemplate(src) {
   if (!fit) { root.rotation.y = 0; root.updateMatrixWorld(true); }
 
   // Scale so the car is LENGTH long, then centre it on x/z and rest it on the ground.
-  let box = new THREE.Box3().setFromObject(root);
-  const size = box.getSize(new THREE.Vector3());
-  root.scale.setScalar(LENGTH / size.z);
-  root.updateMatrixWorld(true);
-  box = new THREE.Box3().setFromObject(root);
-  const c = box.getCenter(new THREE.Vector3());
-  root.position.set(-c.x, GROUND - box.min.y, -c.z);
-  root.updateMatrixWorld(true);
+  const place = () => {
+    let box = new THREE.Box3().setFromObject(root);
+    const size = box.getSize(new THREE.Vector3());
+    root.scale.setScalar(LENGTH / size.z);
+    root.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(root);
+    const c = box.getCenter(new THREE.Vector3());
+    root.position.set(-c.x, GROUND - box.min.y, -c.z);
+    root.updateMatrixWorld(true);
+  };
+  place();
+  // Final check on the placed model: the nose must be at -Z. If the earlier fit was wrong, turn the car round.
+  if (avg([at('WheelFrontL'), at('WheelFrontR')]).z > avg([at('WheelRearL'), at('WheelRearR')]).z) {
+    root.rotation.y += Math.PI;
+    root.updateMatrixWorld(true);
+    place();
+  }
 
   // Wheel spin: each rotating node gets its axle direction in its parent's frame.
   const nodes = [];
