@@ -12,8 +12,10 @@ const PRUNE = /^(Interior|Engine|Axles|License|BodyHoodInterior|BodyHoodUnder|Bo
 // Wheel parts that rotate with the road (brake pads stay still).
 const WHEEL = /^Wheel(Front|Rear)[LR](Rim|BrakeDisc)?$/;
 
-let tpl = null;
+let tpl = null, orientation = null;
 export const carTemplateReady = () => tpl !== null;
+// Diagnostic: how the model was oriented at load time.
+export const templateOrientation = () => orientation;
 
 export async function loadCarTemplate() {
   try {
@@ -69,11 +71,16 @@ function buildTemplate(src) {
   };
   place();
   // Final check on the placed model: the nose must be at -Z. If the earlier fit was wrong, turn the car round.
-  if (avg([at('WheelFrontL'), at('WheelFrontR')]).z > avg([at('WheelRearL'), at('WheelRearR')]).z) {
+  const frontRear = () => [avg([at('WheelFrontL'), at('WheelFrontR')]).z, avg([at('WheelRearL'), at('WheelRearR')]).z];
+  let [fz, rz] = frontRear();
+  const flipped = fz > rz;
+  if (flipped) {
     root.rotation.y += Math.PI;
     root.updateMatrixWorld(true);
     place();
+    [fz, rz] = frontRear();
   }
+  orientation = { fitted: fit, flipped, frontZ: +fz.toFixed(3), rearZ: +rz.toFixed(3) };
 
   // Wheel spin: each rotating node gets its axle direction in its parent's frame.
   const nodes = [];

@@ -9,7 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 import * as audio from './audio.js';
-import { loadCarTemplate, carTemplateReady, makeRealCar, rollWheels } from './realcar.js';
+import { loadCarTemplate, carTemplateReady, makeRealCar, rollWheels, templateOrientation } from './realcar.js';
 import { mesaGeometry, canyonPlacements } from './canyon.js';
 import { Particles } from './particles.js';
 import { SkidMarks } from './skid.js';
@@ -953,7 +953,7 @@ window.aubierDebug = () => {
   const zOf = names => { let z = null; if (player) player.traverse(o => { if (z === null && names.includes(o.name)) z = +o.getWorldPosition(new THREE.Vector3()).z.toFixed(3); }); return z; };
   return { state, speed, slip: chassis.slip, drifting, steerDemand: chassis.a, marks: skid.next,
     frontWheelsZ: zOf(['WheelFrontL', 'WheelFrontR']), rearWheelsZ: zOf(['WheelRearL', 'WheelRearR']),
-    headlightsZ: zOf(['BodyHeadlights']), taillightsZ: zOf(['BodyTaillights']) };
+    template: templateOrientation() };
 };
 refreshPlayer();
 buildWorld();
