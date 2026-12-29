@@ -79,7 +79,9 @@ function buildTemplate(src) {
     const { key } = thinAxis(o);
     const world = new THREE.Vector3(key === 'x' ? 1 : 0, key === 'y' ? 1 : 0, key === 'z' ? 1 : 0);
     o.parent.getWorldQuaternion(pq);
-    return { name: o.name, axis: world.applyQuaternion(pq.invert()).normalize() };
+    // Front wheels steer about the car's vertical axis, expressed in the parent's frame.
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(pq.invert()).normalize();
+    return { name: o.name, axis: world.applyQuaternion(pq.invert()).normalize(), up, steer: o.name.startsWith('WheelFront') };
   });
   // Tyre radius from the front-left wheel, in metres after scaling.
   const fl = thinAxis(src.getObjectByName('WheelFrontL'));
@@ -114,7 +116,7 @@ export function makeRealCar(hex) {
       }
     });
     const wheels = tpl.wheels
-      .map(w => { const node = group.getObjectByName(w.name); return node ? { node, axis: w.axis, base: node.quaternion.clone(), a: 0 } : null; })
+      .map(w => { const node = group.getObjectByName(w.name); return node ? { node, axis: w.axis, up: w.up, steer: w.steer, base: node.quaternion.clone(), a: 0 } : null; })
       .filter(Boolean);
     return { group, body: mats[0] || new THREE.MeshStandardMaterial(), mats, wheels, R: tpl.R };
   } catch (e) {
@@ -123,13 +125,14 @@ export function makeRealCar(hex) {
   }
 }
 
-const spinQ = new THREE.Quaternion();
-// Rolls the wheels by the distance travelled (metres).
-export function rollWheels(real, dist) {
+const spinQ = new THREE.Quaternion(), steerQ = new THREE.Quaternion();
+// Rolls the wheels by the distance travelled (metres). steer is the front-wheel angle in radians.
+export function rollWheels(real, dist, steer = 0) {
   if (!real) return;
   for (const w of real.wheels) {
     w.a += dist / real.R;
     spinQ.setFromAxisAngle(w.axis, w.a);
+    if (w.steer) spinQ.premultiply(steerQ.setFromAxisAngle(w.up, steer)); // steer first, then spin about the axle
     w.node.quaternion.copy(spinQ).multiply(w.base);
   }
 }

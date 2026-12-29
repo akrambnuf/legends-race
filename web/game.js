@@ -12,6 +12,7 @@ import * as audio from './audio.js';
 import { loadCarTemplate, carTemplateReady, makeRealCar, rollWheels } from './realcar.js';
 import { mesaGeometry, canyonPlacements } from './canyon.js';
 import { Particles } from './particles.js';
+import { SkidMarks } from './skid.js';
 
 const L = window.Logic;
 const $ = id => document.getElementById(id);
@@ -556,6 +557,7 @@ function nearMiss() {
 // ---------- particles: nitro sparks at the exhaust, dust under braking ----------
 const sparks = new Particles(scene, { max: 240, size: 0.16, additive: true });
 const dust = new Particles(scene, { max: 300, size: 0.55, additive: false });
+const skid = new SkidMarks(scene);
 let dustRGB = [0.8, 0.7, 0.55], sparkAcc = 0, dustAcc = 0;
 const exhaustPt = new THREE.Vector3();
 function emitParticles(dt) {
@@ -572,7 +574,7 @@ function emitParticles(dt) {
         hot ? 1 : 0.45, hot ? 0.55 : 0.75, hot ? 0.15 : 1, 1, 0.22 + Math.random() * 0.2, 0);
     }
   }
-  if (input.brake && sp > 6) {
+  if ((input.brake || drifting) && sp > 6) {
     dustAcc += dt * 45;
     while (dustAcc >= 1) {
       dustAcc -= 1;
@@ -673,6 +675,7 @@ function start() {
   toastTime = 0; $('toast').classList.add('hidden');
   camInit = false;
   chassis = { x: L.LANES[1], v: 0, a: 0, slip: 0 }; drifting = false; bodyRoll = 0; bodyPitch = 0;
+  skid.clear();
   speed = 30; prevSpeed = 30; lane = 1; score = 0; runCoins = 0; nitro = 1; boosting = false; coinTimer = 1.5;
   show('racing');
   refreshPlayer();
@@ -821,7 +824,15 @@ function loop(now) {
   last = now;
   if (state === 'racing') update(dt);
   const moving = state === 'racing';
-  if (moving) { rollWheels(player.userData.real, speed * dt); emitParticles(dt); }
+  if (moving) {
+    rollWheels(player.userData.real, speed * dt, Math.max(-0.3, Math.min(0.3, -chassis.a * 0.02)));
+    emitParticles(dt);
+    skid.advance(speed * dt);
+    if (drifting) {
+      // Both rear tyres leave a mark while the car slides.
+      for (const side of [0, 1]) { exhaustPt.set(side ? 0.95 : -0.95, 0.03, player.userData.half - 0.5); player.localToWorld(exhaustPt); skid.mark(side, exhaustPt.x, exhaustPt.z); }
+    } else skid.reset();
+  } else skid.reset();
   sparks.update(dt); dust.update(dt);
   if (moving) scroll += speed * dt;
   world.position.z = scroll % PERIOD;
