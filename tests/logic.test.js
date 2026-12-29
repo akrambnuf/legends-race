@@ -29,3 +29,20 @@ for (const d of [0, 1]) for (let seed = 1; seed <= 300; seed++) {
   }
 }
 console.log('logic OK,', rows, 'traffic rows survived');
+
+// Chassis: a lane change settles within 2 s at every speed and grip condition, and never runs away.
+for (const v0 of [20, 40, 70, 120]) for (const o of [{}, { brake: true }, { boost: true }]) {
+  const st = { x: 1.8, v: 0, a: 0, slip: 0 };
+  let settled = null;
+  for (let i = 0; i <= 360; i++) {
+    L.stepChassis(st, -1.8, v0, 1 / 60, o);
+    assert(Number.isFinite(st.x) && Math.abs(st.v) < 8, 'chassis ran away at ' + v0 + ' m/s ' + JSON.stringify(o));
+    if (settled === null && Math.abs(st.x + 1.8) < 0.15) settled = i / 60;
+  }
+  assert(settled !== null && settled < 2, 'lane change too slow at ' + v0 + ' m/s ' + JSON.stringify(o));
+}
+// Normal driving grips: no slide, even on a lane change at 20 m/s.
+{ const st = { x: 1.8, v: 0, a: 0, slip: 0 }; let peak = 0; for (let i = 0; i < 120; i++) { L.stepChassis(st, -1.8, 20, 1 / 60, {}); peak = Math.max(peak, st.slip); } assert(peak < 0.05, 'normal driving slides'); }
+// Braking reduces grip enough to produce a drift on a hard lane change.
+{ const st = { x: 1.8, v: 0, a: 0, slip: 0 }; let peak = 0; for (let i = 0; i < 120; i++) { L.stepChassis(st, -1.8, 40, 1 / 60, { brake: true }); peak = Math.max(peak, st.slip); } assert(peak > 0.5, 'braking did not drift'); }
+console.log('chassis OK');

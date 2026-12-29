@@ -64,6 +64,25 @@
     }
     return rows;
   }
-  g.Logic = { LANES, ROW_GAP, CARS, COLORS, WORLDS, QUALITIES, rng, defaults, loadSave, difficulty, makeRow, stepRows };
+  // Tyre and chassis model for sideways motion (metres, seconds). Pure, so Node can test it.
+  // The driver asks for a lateral acceleration toward the lane. Grip caps what the tyres can deliver.
+  // When the demand far exceeds grip, the car slides: sideways speed decays slowly and the slip state rises.
+  const G = 9.81, MU = 0.95;                 // gravity; dry-asphalt friction coefficient
+  const steerGain = speed => speed <= 30 ? 1 : Math.max(0.5, 1 - (speed - 30) / 160); // less steering authority at high speed
+  // st: { x, v, a, slip }. speed in m/s. o: { brake, boost } change grip (braking and wheelspin under nitro).
+  function stepChassis(st, target, speed, dt, o = {}) {
+    const mu = MU * (o.brake ? 0.82 : 1) * (o.boost ? 0.75 : 1);
+    const amax = mu * G;                     // grip limit, m/s^2
+    const aSteer = 14 * steerGain(speed);    // driver's maximum steering demand, m/s^2
+    const demand = Math.max(-aSteer, Math.min(aSteer, 12 * (target - st.x) - 2.5 * st.v));
+    const sliding = Math.abs(demand) > amax * 1.6; // the tyres let go only when demand exceeds grip by 60%
+    st.a = Math.max(-amax, Math.min(amax, demand));
+    st.v += st.a * dt;
+    st.v *= Math.exp(-(sliding ? 0.8 : 2) * dt);
+    st.x += st.v * dt;
+    st.slip += ((sliding ? 1 : 0) - st.slip) * Math.min(1, dt * (sliding ? 4 : 1.5));
+    return st;
+  }
+  g.Logic = { LANES, ROW_GAP, CARS, COLORS, WORLDS, QUALITIES, rng, defaults, loadSave, difficulty, makeRow, stepRows, stepChassis };
   if (typeof module !== 'undefined') module.exports = g.Logic;
 })(typeof window !== 'undefined' ? window : globalThis);

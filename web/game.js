@@ -648,7 +648,7 @@ const tone = audio.tone;
 let state = 'menu', view = save.car;
 let speed = 0, lane = 1, score = 0, runCoins = 0, nitro = 1, boosting = false;
 let rows = [], coinTimer = 2, scroll = 0, spin = 0;
-let lateralV = 0, bodyRoll = 0, bodyPitch = 0, prevSpeed = 0; // steering and body-dynamics state
+let chassis = { x: 0, v: 0, a: 0, slip: 0 }, drifting = false, bodyRoll = 0, bodyPitch = 0, prevSpeed = 0; // tyre/chassis and body state
 const input = { nitro: false, brake: false };
 let rand = L.rng(Date.now());
 
@@ -672,7 +672,7 @@ function start() {
   rand = L.rng(Date.now());
   toastTime = 0; $('toast').classList.add('hidden');
   camInit = false;
-  lateralV = 0; bodyRoll = 0; bodyPitch = 0;
+  chassis = { x: L.LANES[1], v: 0, a: 0, slip: 0 }; drifting = false; bodyRoll = 0; bodyPitch = 0;
   speed = 30; prevSpeed = 30; lane = 1; score = 0; runCoins = 0; nitro = 1; boosting = false; coinTimer = 1.5;
   show('racing');
   refreshPlayer();
@@ -725,19 +725,19 @@ function update(dt) {
   speed += (target - speed) * Math.min(1, dt * rate);
   score += speed * dt * (boost ? 2 : 1);
 
-  // Lateral motion is a damped spring toward the lane (slight overshoot is damped out), so lane changes carry momentum.
-  const x = player.position.x, tx = L.LANES[lane];
-  const w = 9, zeta = 0.9;
-  lateralV += ((tx - x) * w * w - 2 * zeta * w * lateralV) * dt;
-  player.position.x = x + lateralV * dt;
-  // Body dynamics: roll into the lateral motion, pitch with longitudinal acceleration (nose up on throttle, dive on brakes).
+  // Tyres and chassis: the steering demand is capped by grip, and past the grip limit the car slides.
+  chassis.x = player.position.x;
+  L.stepChassis(chassis, L.LANES[lane], speed, dt, { brake: input.brake, boost: boosting });
+  player.position.x = chassis.x;
+  drifting = chassis.slip > 0.5;
+  // Body: roll follows lateral acceleration, pitch follows longitudinal acceleration, yaw follows the slip angle.
   const longA = dt > 0 ? (speed - prevSpeed) / dt : 0;
   prevSpeed = speed;
-  bodyRoll += (-lateralV * 0.035 - bodyRoll) * Math.min(1, dt * 8);
+  bodyRoll += (-chassis.a * 0.008 - bodyRoll) * Math.min(1, dt * 8);
   bodyPitch += (longA * 0.0025 - bodyPitch) * Math.min(1, dt * 6);
   player.rotation.z = Math.max(-0.12, Math.min(0.12, bodyRoll));
   player.rotation.x = Math.max(-0.06, Math.min(0.06, bodyPitch));
-  player.rotation.y = lateralV * 0.04;
+  player.rotation.y = Math.max(-0.25, Math.min(0.25, Math.atan2(chassis.v, Math.max(speed, 1)) * 1.4));
 
   L.stepRows(rows, dt, speed);
   spawn();
@@ -831,7 +831,7 @@ function loop(now) {
   player.userData.flames.visible = boosting && moving;
   player.userData.flames.scale.z = 0.85 + Math.random() * 0.35;
   player.userData.beams.visible = save.quality !== 'low' && (theme.night || boosting);
-  audio.update({ driving: moving, speed, boost: boosting, brake: input.brake, car: save.car, muted: save.muted, musicOn: save.music });
+  audio.update({ driving: moving, speed, boost: boosting, brake: input.brake || (moving && drifting), car: save.car, muted: save.muted, musicOn: save.music });
   frameCamera(dt);
   composer.render();
   requestAnimationFrame(loop);
