@@ -103,9 +103,35 @@ road.renderOrder = 1;
 const mirror = new Reflector(new THREE.PlaneGeometry(ROAD_W, ROAD_LEN), { textureWidth: 512, textureHeight: 512, color: 0x888888, clipBias: 0.003 });
 mirror.rotation.x = -Math.PI / 2;
 mirror.position.copy(road.position).setY(0);
-const groundMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+// Sand: speckled albedo tiled over the desert, so the ground is not one flat colour.
+const sandTex = canvasTex(256, (ctx, n) => {
+  const r = L.rng(31);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, n, n);
+  for (let i = 0; i < 9000; i++) {
+    const g = 150 + Math.floor(r() * 105);
+    ctx.fillStyle = `rgba(${g},${g * 0.86 | 0},${g * 0.66 | 0},${0.25 + r() * 0.5})`;
+    ctx.fillRect(r() * n, r() * n, 1 + r() * 2, 1 + r() * 2);
+  }
+}, true);
+sandTex.repeat.set(40, 40);
+const groundMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1, metalness: 0 });
+// Low, uneven dunes instead of a perfectly flat plane (same position, so gameplay is unchanged).
+function duneGround(w, len, seed, side) {
+  const g = new THREE.PlaneGeometry(w, len, 48, 72).rotateX(-Math.PI / 2);
+  const pos = g.attributes.position, r = L.rng(seed);
+  const ph = [r() * 6.28, r() * 6.28, r() * 6.28];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const h = 0.35 * Math.sin(x * 0.11 + ph[0]) * Math.cos(z * 0.035 + ph[1]) + 0.12 * Math.sin(x * 0.37 + z * 0.21 + ph[2]);
+    // distance from the road edge: flat right beside the road, dunes rising 30 m away
+    const fromRoad = side > 0 ? x + w / 2 : w / 2 - x;
+    pos.setY(i, Math.max(-0.02, h * Math.min(1, Math.max(0, fromRoad) / 30)));
+  }
+  g.computeVertexNormals();
+  return g;
+}
 const sides = [-1, 1].map(s => {
-  const m = new THREE.Mesh(flat(200, ROAD_LEN), groundMat);
+  const m = new THREE.Mesh(duneGround(200, ROAD_LEN, 61 + (s > 0 ? 1 : 0), s), groundMat);
   m.position.set(s * (ROAD_W / 2 + 100), -0.02, road.position.z);
   return m;
 });
@@ -592,18 +618,20 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.4, 0.2, 1.15);
 composer.addPass(bloom);
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uContrast: { value: 1.08 }, uSat: { value: 1.12 } },
+  uniforms: { tDiffuse: { value: null }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uContrast: { value: 1.08 }, uSat: { value: 1.12 }, uGrain: { value: 0.018 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec3 uTint; uniform float uContrast, uSat; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform vec3 uTint; uniform float uContrast, uSat, uGrain; varying vec2 vUv;
     void main(){
       vec2 d = vUv - 0.5; float r = dot(d,d);
-      vec2 o = d * r * 0.008;
+      vec2 o = d * r * 0.004;
       vec3 c = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b);
       c *= uTint;
       c = max(vec3(0.0), (c - 0.18) * uContrast + 0.18);
       c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.2126,0.7152,0.0722))), c, uSat));
       c *= 1.0 - r * 0.55;
+      float g = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+      c += g * uGrain;
       gl_FragColor = vec4(c, 1.0);
     }`
 });
